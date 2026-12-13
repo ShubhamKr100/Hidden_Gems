@@ -898,7 +898,7 @@ const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
 const asyncHandler = require('express-async-handler');
-const { GoogleGenerativeAI } = require("@google/generative-ai");
+const { GoogleGenAI } = require("@google/genai");
 
 // --- STRIPE SETUP ---
 const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
@@ -921,6 +921,7 @@ const sendEmail = require('./utils/sendEmail'); // <-- ADDED FOR FORGOT PASSWORD
 const app = express();
 const port = process.env.PORT || 5000;
 const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173'; // <-- DYNAMIC CLIENT URL
+const geminiGenerationModel = process.env.GEMINI_GENERATION_MODEL || 'gemini-3.1-flash-lite';
 
 // --- GLOBAL MIDDLEWARE ---
 app.use(cors());
@@ -1005,10 +1006,10 @@ const updateBookingToPaid = asyncHandler(async (req, res) => {
 const getAIRecommendations = asyncHandler(async (req, res) => {
   const { query } = req.body;
   if (!process.env.GEMINI_API_KEY) {
-    res.status(500); throw new Error("Gemini API Key is missing");
+    return res.status(500).json({ message: "Recommendations are temporarily unavailable." });
   }
 
-  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+  const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
   // 1. Saare Hosts ka basic data nikalo
   const allHosts = await HostProfile.find({}).select("kitchenName city mealPrice mealDescription stayPrice stayDescription _id");
@@ -1028,12 +1029,12 @@ const getAIRecommendations = asyncHandler(async (req, res) => {
       - Example: ["id1", "id2"]
     `;
 
-  const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-
   try {
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    let text = response.text();
+    const response = await genAI.models.generateContent({
+      model: geminiGenerationModel,
+      contents: prompt,
+    });
+    let text = response.text || '';
 
     // 3. Cleaning & Parsing
     text = text.replace(/```json/g, "").replace(/```/g, "").trim();
@@ -1049,7 +1050,7 @@ const getAIRecommendations = asyncHandler(async (req, res) => {
     res.json(recommendedHosts);
   } catch (error) {
       console.error("AI Recommendation Error:", error);
-      res.status(500).json({ message: "AI failed to fetch recommendations" });
+      res.status(500).json({ message: "Recommendations are temporarily unavailable." });
   }
 });
 
@@ -1058,12 +1059,11 @@ const summarizeReviews = asyncHandler(async (req, res) => {
   const { hostId } = req.body;
 
   if (!process.env.GEMINI_API_KEY) {
-    res.status(500); throw new Error("Gemini API Key is missing");
+    return res.status(500).json({ message: "Review summary is temporarily unavailable." });
   }
 
-  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-
   try {
+    const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const reviews = await Review.find({ host: hostId }).limit(20);
     
     if (!reviews || reviews.length < 3) {
@@ -1078,15 +1078,16 @@ const summarizeReviews = asyncHandler(async (req, res) => {
       Use emojis. Keep it concise.
     `;
 
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
+    const response = await genAI.models.generateContent({
+      model: geminiGenerationModel,
+      contents: prompt,
+    });
     
-    res.json({ summary: response.text() });
+    res.json({ summary: response.text || 'No summary was returned.' });
 
   } catch (error) {
     console.error("AI Summarizer Error:", error);
-    res.status(500).json({ message: "AI generation failed: " + error.message });
+    res.status(500).json({ message: "Review summary is temporarily unavailable." });
   }
 });
 

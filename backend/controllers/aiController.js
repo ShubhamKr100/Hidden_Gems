@@ -49,12 +49,12 @@
 
 // module.exports = { summarizeReviews };
 
-const { GoogleGenerativeAI } = require("@google/generative-ai");
+const { GoogleGenAI } = require("@google/genai");
 const asyncHandler = require("express-async-handler");
 const Review = require("../models/Review");
 const HostProfile = require("../models/HostProfile");
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+const geminiGenerationModel = process.env.GEMINI_GENERATION_MODEL || "gemini-3.1-flash-lite";
 
 // 1. Review Summarizer
 const summarizeReviews = asyncHandler(async (req, res) => {
@@ -80,11 +80,13 @@ const summarizeReviews = asyncHandler(async (req, res) => {
       Use emojis and keep it brief.
     `;
 
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
+    const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    const response = await genAI.models.generateContent({
+      model: geminiGenerationModel,
+      contents: prompt,
+    });
 
-    res.json({ summary: response.text() });
+    res.json({ summary: response.text || "No summary was returned." });
   } catch (error) {
     console.error("AI Summarizer Error:", error);
     res.status(500).json({ message: "AI generation failed: " + error.message });
@@ -112,10 +114,12 @@ const getAIRecommendations = asyncHandler(async (req, res) => {
       - Example: ["id1", "id2"]
     `;
 
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    let text = response.text().replace(/```json/g, "").replace(/```/g, "").trim();
+    const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    const response = await genAI.models.generateContent({
+      model: geminiGenerationModel,
+      contents: prompt,
+    });
+    let text = (response.text || "").replace(/```json/g, "").replace(/```/g, "").trim();
 
     let suggestedIds = [];
     try {

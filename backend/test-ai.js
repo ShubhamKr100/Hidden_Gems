@@ -1,41 +1,28 @@
 require('dotenv').config();
-const { GoogleGenerativeAI } = require("@google/generative-ai");
+const { GoogleGenAI } = require('@google/genai');
 
-async function checkModels() {
+async function checkModel() {
   const apiKey = process.env.GEMINI_API_KEY;
-  
+  const modelName = process.env.GEMINI_GENERATION_MODEL || 'gemini-3.1-flash-lite';
+
   if (!apiKey) {
-    console.log("❌ Error: API Key missing in .env");
+    console.log('GEMINI_API_KEY is missing from .env');
     return;
   }
-  
-  console.log("🔑 Testing Key:", apiKey.slice(0, 10) + "...");
 
-  const genAI = new GoogleGenerativeAI(apiKey);
+  const genAI = new GoogleGenAI({ apiKey });
 
-  // Hum 3 sabse common models try karenge bari-bari se
-  const modelsToTry = ["gemini-1.5-flash", "gemini-pro", "gemini-1.0-pro"];
-
-  for (const modelName of modelsToTry) {
-    console.log(`\n👉 Testing Model: ${modelName}...`);
-    try {
-      const model = genAI.getGenerativeModel({ model: modelName });
-      const result = await model.generateContent("Hello, are you working?");
-      const response = await result.response;
-      console.log(`✅ SUCCESS! ${modelName} is working.`);
-      console.log("Response:", response.text());
-      return; // Agar ek bhi chal gaya toh yahin ruk jayenge
-    } catch (error) {
-      console.log(`❌ Failed: ${modelName}`);
-      if (error.message.includes("404")) {
-        console.log("   Reason: Model Not Found for this Key.");
-      } else {
-        console.log("   Reason:", error.message.split('[')[0]);
-      }
-    }
+  try {
+    const response = await genAI.models.generateContent({
+      model: modelName,
+      contents: 'Hello, are you working?',
+    });
+    console.log(`SUCCESS: ${modelName} is working.`);
+    console.log('Response:', response.text);
+  } catch (error) {
+    console.error(`FAILED: ${modelName}`);
+    console.error(error.message.split('[')[0]);
   }
-  
-  console.log("\n⚠️ KOI BHI MODEL NAHI CHALA. Problem API Key ya Google Cloud Project mein hai.");
 }
 
-checkModels();
+checkModel();

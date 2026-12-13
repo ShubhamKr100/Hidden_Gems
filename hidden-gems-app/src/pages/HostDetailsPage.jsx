@@ -35,11 +35,10 @@ function HostDetailsPage() {
     // --- REVIEW STATES ---
     const [reviews, setReviews] = useState([]);
     const [reviewLoading, setReviewLoading] = useState(false);
-    const [reviewError, setReviewError] = useState('');
-
     // --- AI SUMMARY STATES ---
     const [summary, setSummary] = useState("");
     const [aiLoading, setAiLoading] = useState(false);
+    const [aiError, setAiError] = useState('');
 
     // =========================================================
     // 1. DATA FETCHING EFFECTS
@@ -120,14 +119,16 @@ function HostDetailsPage() {
     // ✨ AI Summarize Handler
     const handleSummarize = async () => {
         setAiLoading(true);
+        setAiError('');
         try {
             const { data } = await axios.post('https://hidden-gems-backend-q048.onrender.com/api/ai/summarize', { hostId: id });
             setSummary(data.summary);
         } catch (error) {
             console.error(error);
-            alert("AI service is currently unavailable. Please check backend console.");
+            setAiError(error.response?.data?.message || 'Review summary is temporarily unavailable.');
+        } finally {
+            setAiLoading(false);
         }
-        setAiLoading(false);
     };
 
     // 📅 Booking Submit Handler
@@ -280,7 +281,7 @@ function HostDetailsPage() {
                             {summary}
                         </div>
                     ) : (
-                        !aiLoading && <p style={{ margin: 0, fontSize: '0.9rem', color: '#6b7280' }}>Click button to see what people think about this host in short.</p>
+                        !aiLoading && <p style={{ margin: 0, fontSize: '0.9rem', color: aiError ? '#b91c1c' : '#6b7280' }}>{aiError || 'Click button to see what people think about this host in short.'}</p>
                     )}
                 </div>
 
